@@ -1,0 +1,33 @@
+services:
+  telegram-bot:
+    container_name: telegram-bot
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    env_file:
+      - path: .env
+        required: false
+
+    environment:
+      TZ: Europe/Madrid
+
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=16M,noexec,nosuid
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    init: true
