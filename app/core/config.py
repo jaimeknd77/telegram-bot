@@ -210,6 +210,16 @@ def validate_config(config: dict[str, Any]) -> None:
         minimum=1,
     )
 
+    welcome_message = telegram.get("welcome_message")
+
+    if (
+        not isinstance(welcome_message, str)
+        or not welcome_message.strip()
+    ):
+        raise ConfigurationError(
+            "telegram.welcome_message debe contener un texto."
+        )
+
     authorized_user_id = os.getenv(
         "TELEGRAM_AUTHORIZED_USER_ID"
     )

@@ -30,6 +30,10 @@ night_mode:
 
 telegram:
   polling_timeout_seconds: 30
+  welcome_message: |
+    ¡Hola! 👋
+
+    Soy Monitor IP, tu asistente para consultar la dirección IP pública.
 
 
 # ------------------------------------------------------------

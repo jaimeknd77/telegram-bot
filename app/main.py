@@ -1,32 +1,27 @@
 """Punto de entrada principal de la aplicación."""
-
 import asyncio
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from app.core.config import ConfigurationError, load_config
+from app.monitoring.public_ip_scheduler import run_public_ip_scheduler
+from app.telegram.bot import (
+    load_telegram_settings,
+    run_telegram_bot,
+)
 
 
 def setup_logging(config: dict) -> None:
-    """
-    Configura el sistema de registro de actividad.
-
-    Los mensajes se escriben tanto en un archivo
-    como en la salida estándar del contenedor.
-    """
+    """Configura el registro en archivo y salida estándar."""
     logging_config = config["logging"]
-
     log_directory = Path(logging_config["directory"])
     log_filename = logging_config["filename"]
 
-    max_bytes = logging_config["max_bytes"]
-    backup_count = logging_config["backup_count"]
-
     log_directory.mkdir(parents=True, exist_ok=True)
-
-    log_file = log_directory / log_filename
 
     log_level = getattr(
         logging,
@@ -40,15 +35,14 @@ def setup_logging(config: dict) -> None:
         )
 
     formatter = logging.Formatter(
-        fmt="%(asctime)s | %(levelname)s | "
-            "%(name)s | %(message)s",
+        fmt="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
     file_handler = RotatingFileHandler(
-        filename=log_file,
-        maxBytes=max_bytes,
-        backupCount=backup_count,
+        filename=log_directory / log_filename,
+        maxBytes=logging_config["max_bytes"],
+        backupCount=logging_config["backup_count"],
         encoding="utf-8",
     )
 
@@ -59,17 +53,20 @@ def setup_logging(config: dict) -> None:
 
     logging.basicConfig(
         level=log_level,
-        handlers=[
-            file_handler,
-            console_handler,
-        ],
+        handlers=[file_handler, console_handler],
         force=True,
     )
 
+    # Evita registrar las URL completas de las peticiones HTTP.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
 
 async def main() -> None:
-    """Inicializa y ejecuta la aplicación."""
+    """Carga la configuración e inicia los servicios."""
+    load_dotenv()
     config = load_config()
+    token, authorized_user_id = load_telegram_settings()
 
     setup_logging(config)
 
@@ -78,8 +75,22 @@ async def main() -> None:
     logger.info("Iniciando aplicación...")
     logger.info("Configuración cargada correctamente.")
 
-    # La inicialización del bot y de las monitorizaciones
-    # se incorporará en los siguientes pasos.
+    async with asyncio.TaskGroup() as task_group:
+        task_group.create_task(
+            run_public_ip_scheduler(config),
+            name="public-ip-scheduler",
+        )
+
+        task_group.create_task(
+            run_telegram_bot(
+                config,
+                token,
+                authorized_user_id,
+            ),
+            name="telegram-bot",
+        )
+
+    logger.info("Aplicación detenida.")
 
 
 if __name__ == "__main__":
@@ -95,5 +106,7 @@ if __name__ == "__main__":
         logging.info("Aplicación detenida manualmente.")
 
     except Exception:
-        logging.exception("Error inesperado durante el arranque.")
+        logging.exception(
+            "Error inesperado durante la ejecución."
+        )
         sys.exit(1)

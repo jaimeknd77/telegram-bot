@@ -44,3 +44,11 @@ docker-compose.override.yml
 
 # Visual Studio Code
 .vscode/
+
+# Pytest y cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+
+# Estado persistente local
+data/
